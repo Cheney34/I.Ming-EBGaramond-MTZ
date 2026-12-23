@@ -11,7 +11,7 @@ DIST_DIR = os.path.join(ROOT, "dist")
 IM_PATH = os.path.join(SRC_DIR, "I.Ming-8.10.ttf")
 EB_PATH = os.path.join(SRC_DIR, "EBGaramond-VF.ttf")
 
-VERSION = "1.0"
+VERSION = "2.0"
 TITLE = "一点明体 × EB Garamond"
 AUTHOR = "I.Ming × EB Garamond"
 OUT_NAME = "I.Ming-Garamond_v%s.mtz" % VERSION
@@ -42,3 +42,14 @@ KERN_BLOCKS = [(0x21, 0x7E), (0xC0, 0xFF)]
 # 垂直度量目标：总行高 1.326 em（MiSans 的 1044 + 282 = 1.326），
 # 字框中心对齐数字墨迹中心，避免状态栏电量数字下沉。
 LINE_TOTAL_EM = 1.326
+
+# ── 可变字重（02_build_vf.py / 03_pack_mtz.py 读） ─────────────────────────
+# description.xml 的 <fontWeight> 档位 = fvar 命名实例（每 50 一档）
+WEIGHTS = [400, 450, 500, 550, 600, 650, 700]
+VF_MIN, VF_DEF, VF_MAX = 400, 400, 700
+# 700 master 的 CJK 外扩量（font units @2048）：
+# Noto Serif SC Regular→Bold 的 (A700-A400)/P400 = 10.4@1000 × 2.048
+VF_D = 21.3
+
+MERGE_PATH = os.path.join(WORK_DIR, "merge", "Roboto-Regular.ttf")
+VF_PATH = os.path.join(WORK_DIR, "vf", "Roboto-Regular-VF.ttf")

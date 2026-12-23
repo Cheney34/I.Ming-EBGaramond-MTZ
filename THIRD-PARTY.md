@@ -8,6 +8,7 @@
 | EB Garamond（`EBGaramond[wght].ttf`） | Georg Duffner / Octavio Pardo（Sorkin Type），Google Fonts 收录 | [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/ebgaramond/OFL.txt) | ✅ 可（保留版权声明；衍生字体不得使用 Reserved Font Name） |
 | fontTools | 社区 | MIT | ✅ |
 | Pillow | 社区 | MIT-CMU (HPND) | ✅ |
+| numpy | 社区 | BSD-3-Clause | ✅ |
 | uharfbuzz（可选） | 社区 | MIT | ✅ |
 
 ## 关于字体
@@ -20,12 +21,12 @@
 
 ## 衍生说明
 
-构建脚本会替换拉丁字形、移植字距、改写垂直度量，产物属于**衍生字体**。对外分发 MTZ 或合并字体时：
+构建脚本会替换拉丁字形、移植字距、改写垂直度量，并为 I.Ming 合成 700 端轮廓（`synth.py` 外扩），产物属于**衍生字体**。对外分发 MTZ 或合并字体时：
 
 - 保留 I.Ming 的版权与 IPA 协议文本（`src/IPA_Font_License_Agreement_v1.0.md`）；
 - 保留 EB Garamond 的 OFL 文本（`src/OFL.txt`），衍生字体不要使用其 Reserved Font Name。
 
 ## 关于 Release 附件
 
-Release 附件里的 `I.Ming-Garamond_v1.0.mtz` 是作者用上述脚本构建的成品，
+Release 附件里的 `I.Ming-Garamond_v2.0.mtz` 是作者用上述脚本构建的成品，
 依 I.Ming（IPA 1.0）与 EB Garamond（OFL 1.1）原授权分发；附件的存在不改变上述授权状况。

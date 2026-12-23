@@ -1,6 +1,47 @@
 # 变更记录
 
-版本号规则：项目 / MTZ / 包内字体共用 `1.0`；`description.xml` 的 `<version>` 与它一致。
+版本号规则：项目 / MTZ / 包内字体共用 `X.Y`；`description.xml` 的 `<version>` 与它一致。
+
+---
+
+## 2.0 — 2026-12-23 — 可变字重（修「字体粗细」滑块）
+
+v1.0 是静态单字重，没有 `fvar` / `gvar`；小米的「字体粗细」滑块靠 `wght` 轴做无级插值，轴没了就拖不动
+（与 chiron-font 6.7 把 VF 静态化后「滑块锁死」是同一个坑）。
+v2.0 把合并字体升级为 **wght 400–700** 的可变字体，并把 EB Garamond 自己的 400→700 插值带进来 ——
+数字与西文在任意字重都是 EB Garamond 的字形，并随滑块变粗。
+
+### 新增
+
+- **`scripts/synth.py`**：字重合成（沿轮廓法线外扩 + 碰撞限幅），取自 `PingFang-SFPro-MTZ` 的 `lib/synth.py`。
+- **`scripts/02_build_vf.py`**：两个 master → `varLib.build` 出 `fvar` / `gvar` / `HVAR` / `STAT`。
+  - master 400 = `work/merge/Roboto-Regular.ttf` 原样；
+  - master 700：365 个西文 / 数字码位 → EB Garamond VF 实例化到 `wght=700` 的**真实粗体**（不是把 400 轮廓拉定）；
+    其余字形（CJK、假名、全角标点、希腊、西里尔、IPA…）→ I.Ming Regular 法线外扩 **D = 21.3**（@2048，碰撞限幅）；
+  - 轴 `wght` 400–700（默认 400），7 个命名实例：400 Regular / 450 Book / 500 Medium / 550 DemiBold / 600 SemiBold / 650 Bold / 700 Black。
+- **`scripts/03_pack_mtz.py`**：v2.0 打包 —— `description.xml` 的 `<fontWeight>400,450,500,550,600,650,700</fontWeight>` 与 `fvar` 命名实例一一对应；
+  预览加第 5 页「字重阶梯」（400–700 逐档，Pillow `set_variation_by_axes` 渲染）。
+
+### 变更
+
+- `scripts/common.py`：`VERSION` 1.0 → **2.0**；新增 `WEIGHTS`、`VF_MIN/VF_DEF/VF_MAX`、`VF_D`、`MERGE_PATH`、`VF_PATH`。
+- `scripts/build_mtz.py`：默认只产出 `work/merge/Roboto-Regular.ttf`（第 1 步）；旧静态 MTZ 路线改由 `--static-mtz` 显式触发，产物名加 `-static`。
+- `requirements.txt`：新增 `numpy`。
+- CI：冒烟构建改为 `01_fetch_sources → build_mtz → 02_build_vf → 03_pack_mtz` 全链路，并校验 `fvar` 轴与 `<fontWeight>`。
+
+### 实测
+
+- VF：43.5 MB（41.6 MiB）；`60,588 / 60,589` 个字形带 `gvar` 变体；实例化到 400 / 700 后与两个 master 逐点坐标差为 **0**。
+- HarfBuzz 变体 shaping：`0` 的 advance 400→1076、550→1130、700→1183；`AV` 1237/1507 → 1296/1579。
+- MTZ v2.0：24.9 MiB（26,134,015 B），`sha256 = 3d4f00986b5d1b36f207a299ce7b702460c6a7bb6a083130d1121a005cfdfe43`。
+
+### 已知取舍
+
+| 项 | 说明 |
+|---|---|
+| 中文 700 为合成粗体 | 一点明体只有 Regular；逐点外扩 21.3 单位，笔画密集的字在 650–700 偏黑，不是手绘 Bold |
+| 轴下限 400 | 不能比 Regular 更细；要轻字重只能换源字体 |
+| fi / fl 连字、西文扩展区 | 同 1.0，未做 |
 
 ---
 

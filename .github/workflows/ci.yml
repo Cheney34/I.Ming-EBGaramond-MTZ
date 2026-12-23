@@ -25,16 +25,33 @@ jobs:
       - name: Sanity check constants and syntax
         run: |
           cd scripts
-          python -c "import common; print('version', common.VERSION, 'title', common.TITLE); print('blocks', len(common.BLOCKS), 'kern', common.KERN_BLOCKS, 'line', common.LINE_TOTAL_EM); print('im sha', common.IM_SHA256[:12], 'eb sha', common.EB_SHA256[:12]); [compile(p.read_text(encoding='utf-8'), str(p), 'exec') for p in __import__('pathlib').Path('.').glob('*.py')]; print('ok')"
+          python -c "import common; print('version', common.VERSION, 'title', common.TITLE); print('blocks', len(common.BLOCKS), 'kern', common.KERN_BLOCKS, 'line', common.LINE_TOTAL_EM, 'weights', common.WEIGHTS); print('im sha', common.IM_SHA256[:12], 'eb sha', common.EB_SHA256[:12]); [compile(p.read_text(encoding='utf-8'), str(p), 'exec') for p in __import__('pathlib').Path('.').glob('*.py')]; print('ok')"
 
       - name: Fetch sources
         run: python scripts/01_fetch_sources.py
 
-      - name: Smoke build MTZ
+      - name: Smoke build MTZ (static merge -> VF -> MTZ)
         run: |
           python scripts/build_mtz.py
-          test -s dist/I.Ming-Garamond_v1.0.mtz
-          python -c "import zipfile; z=zipfile.ZipFile('dist/I.Ming-Garamond_v1.0.mtz'); assert z.testzip() is None; names=z.namelist(); assert 'fonts/Roboto-Regular.ttf' in names and 'description.xml' in names; print('mtz ok', len(names), 'entries')"
+          python scripts/02_build_vf.py
+          python scripts/03_pack_mtz.py
+          test -s dist/I.Ming-Garamond_v2.0.mtz
+          python - <<'EOF'
+          import zipfile
+          from fontTools.ttLib import TTFont
+          z = zipfile.ZipFile('dist/I.Ming-Garamond_v2.0.mtz')
+          assert z.testzip() is None
+          names = z.namelist()
+          assert 'fonts/Roboto-Regular.ttf' in names and 'description.xml' in names
+          xml = z.read('description.xml').decode('utf-8')
+          assert '<fontWeight>400,450,500,550,600,650,700</fontWeight>' in xml
+          open('vf-chk.ttf', 'wb').write(z.read('fonts/Roboto-Regular.ttf'))
+          f = TTFont('vf-chk.ttf', lazy=True)
+          ax = f['fvar'].axes[0]
+          assert (ax.axisTag, ax.minValue, ax.defaultValue, ax.maxValue) == ('wght', 400, 400, 700), ax.asdict()
+          assert 'gvar' in f and 'HVAR' in f and 'STAT' in f
+          print('mtz ok', len(names), 'entries; fvar wght', ax.minValue, ax.defaultValue, ax.maxValue)
+          EOF
 
       - name: Check required docs are present
         run: |
@@ -44,6 +61,7 @@ jobs:
           test -f SOURCE_INDEX.md
           test -f docs/release-notes.md
           test -f "docs/构建与发版.md"
+          test -f docs/preview_fonts_4.jpg
 
       - name: Guard against accidentally committed font binaries
         run: |

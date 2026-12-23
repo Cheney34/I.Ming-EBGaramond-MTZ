@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""I.Ming 8.10 × EB Garamond -> 小米 MTZ 主题字体包
+"""I.Ming 8.10 × EB Garamond -> 小米 MTZ 主题字体包 · 第 1 步：静态合并
 
 参考 chiron-apple-emoji/chiron-font 的构建链（build_v5.py 的西文替换 + fix_metrics.py
 的三套垂直度量对齐 + build_v6.py 的 description.xml / 预览图 / MTZ 打包），
-把 I.Ming 的西文、数字、半角标点换成 EB Garamond，输出一份静态单字重 Roboto-Regular.ttf，
-再打成 MIUI / HyperOS 能识别的 .mtz 主题包。
+把 I.Ming 的西文、数字、半角标点换成 EB Garamond，产出静态合并字体 work/merge/Roboto-Regular.ttf，
+供 02_build_vf.py 升级为 wght 400–700 可变字体。
 
 用法（在仓库根目录）:
     python3 scripts/01_fetch_sources.py     # 先下源字体到 src/
-    python3 scripts/build_mtz.py
-    python3 scripts/build_mtz.py --no-kern --version 1.1 --out dist/x.mtz
+    python3 scripts/build_mtz.py            # 只产出 work/merge/Roboto-Regular.ttf
+    python3 scripts/build_mtz.py --static-mtz   # （旧路线）再打一份静态 -static.mtz
 
 流程:
     src/I.Ming-8.10.ttf (upem 2048, 60597 glyphs, 传承字形)
@@ -19,8 +19,7 @@
         -> 移植 EB Garamond 的 GPOS kern 字距对（仅 ASCII + Latin-1，类距格式）
         -> 垂直度量对齐（行高 1.326 em = MiSans 同款总行高，字框中心对齐数字中心）
         -> work/merge/Roboto-Regular.ttf
-        -> work/mtz/{fonts,preview,description.xml}
-        -> dist/I.Ming-Garamond_v1.0.mtz
+        -> （可选）work/mtz/{fonts,preview,description.xml} -> dist/I.Ming-Garamond_v2.0-static.mtz
 """
 import argparse
 import os
@@ -414,10 +413,14 @@ def main():
     ap.add_argument("--out", default=None)
     ap.add_argument("--no-kern", action="store_true", help="不移植 EB Garamond 字距对")
     ap.add_argument("--stage", default=os.path.join(WORK_DIR, "mtz"))
+    ap.add_argument("--static-mtz", action="store_true",
+                    help="（旧路线）静态合并字体也打一份 -static.mtz；v2 起默认只产出合并字体")
     a = ap.parse_args()
 
-    os.makedirs(DIST_DIR, exist_ok=True)
-    out = a.out or os.path.join(DIST_DIR, "I.Ming-Garamond_v%s.mtz" % a.version)
+    out = None
+    if a.static_mtz:
+        os.makedirs(DIST_DIR, exist_ok=True)
+        out = a.out or os.path.join(DIST_DIR, "I.Ming-Garamond_v%s-static.mtz" % a.version)
 
     print("== 读取 ==")
     im = TTFont(IM_PATH)
@@ -455,6 +458,10 @@ def main():
         b = glyph_bounds(chk.getGlyphSet(), chk.getBestCmap()[ord(ch)])
         print("  sample %s bbox %s adv %d" % (ch, b, chk["hmtx"][chk.getBestCmap()[ord(ch)]][0]))
     chk.close()
+
+    if not a.static_mtz:
+        print("\n静态合并字体就绪：%s\n下一步: python3 scripts/02_build_vf.py  ->  python3 scripts/03_pack_mtz.py" % merged)
+        return
 
     # 暂存目录
     if os.path.isdir(a.stage):
