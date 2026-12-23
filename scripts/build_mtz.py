@@ -230,8 +230,47 @@ def fix_metrics(font):
     return {"upem": upem, "total": total, "digit_center": c, "asc": asc, "desc": desc}
 
 
+def fit_vertical_bbox(font):
+    """把超出 [descent, ascent] 的字形缩回框内，让 head.yMin/yMax 落回 hhea 度量。
+
+    Android/Skia 的 includeFontPadding 取的是字体的 bbox（head.yMax / yMin），不是 hhea：
+    I.Ming 里 uni2E3A.vert（竖向二全长划线，yMax 2624）、U+3031/U+3032（yMax 2515 / yMin -1055）
+    以及几个 EB Garamond 重音复合字（yMax 2070~2098）一旦超出 ascent 2045，
+    所有 TextView 顶部就会多撑出 0.28 em（底部 0.19 em）→ 文字整体下沉、两行控件被撑出卡片。
+    这里把这些字形等比缩回框内（保基线 / 居中的锚点按情况选），其余字形一个点不动。
+    """
+    glyf = font["glyf"]
+    asc = font["hhea"].ascent
+    desc = -font["hhea"].descent
+    scaled = []
+    for name in font.getGlyphOrder():
+        g = glyf[name]
+        if g.numberOfContours <= 0:
+            continue
+        ymax, ymin = g.yMax, g.yMin
+        if ymax <= asc and ymin >= -desc:
+            continue
+        if ymax > asc and ymin < -desc:          # 上下都超：绕 bbox 中心缩
+            cy = (ymax + ymin) / 2.0
+            k = min((asc - cy) / (ymax - cy), (cy + desc) / (cy - ymin))
+            b = cy * (1 - k)
+        elif ymax > asc:                          # 只超上边：保基线缩 y
+            k, b = asc / ymax, 0.0
+        else:                                     # 只超下边：保基线缩 y
+            k, b = desc / (-ymin), 0.0
+        g.coordinates = GlyphCoordinates(
+            [(int(round(x)), int(round(y * k + b))) for x, y in g.coordinates])
+        g.recalcBounds(glyf)
+        scaled.append((name, ymax, ymin, round(k, 4), g.yMax, g.yMin))
+    print("  vertical bbox outliers scaled: %d" % len(scaled))
+    for it in scaled:
+        print("    %-22s y %5d..%5d  x%.3f -> y %5d..%5d" % it)
+    return scaled
+
+
+
 def report(tag, font):
-    """"像 fix_metrics.py 一样打印度量与 32px/39px 单行居中模拟。"""
+    """"像 fix_metrics.py 一样打印度量和 32px/39px 单行居中模拟。"""
     hh, os2 = font["hhea"], font["OS/2"]
     upem = font["head"].unitsPerEm
     print("=== %s ===" % tag)
@@ -441,6 +480,9 @@ def main():
     print("  目标: 总行高 %(total)d (%(em).3f em), 数字中心 %(digit_center)d -> asc %(asc)d / desc -%(desc)d" % {
         **m, "total": m["total"], "em": m["total"] / m["upem"]})
 
+    print("== 4. 把超界字形缩回 bbox（head.yMax/yMin 落回 hhea 度量） ==")
+    fit_vertical_bbox(im)
+
     # 写合并字体
     merge_dir = os.path.join(WORK_DIR, "merge")
     os.makedirs(merge_dir, exist_ok=True)
@@ -470,7 +512,7 @@ def main():
     os.makedirs(os.path.join(a.stage, "preview"))
     shutil.copy(merged, os.path.join(a.stage, "fonts", "Roboto-Regular.ttf"))
 
-    print("== 4. 预览图 / description.xml ==")
+    print("== 5. 预览图 / description.xml ==")
     make_previews(a.stage, merged)
     xml = build_xml(a.version,
                     "一点明体 8.10（传承字形）· 西文 EB Garamond · 静态 Regular",
@@ -478,7 +520,7 @@ def main():
     with open(os.path.join(a.stage, "description.xml"), "w", encoding="utf-8") as f:
         f.write(xml)
 
-    print("== 5. 打包 MTZ ==")
+    print("== 6. 打包 MTZ ==")
     pack_mtz(a.stage, out, a.version)
     print("mtz -> %s  %.1f MB" % (out, os.path.getsize(out) / 1048576))
 
