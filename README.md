@@ -11,9 +11,9 @@
 
 | 组件 | 版本 | 产物 |
 |---|---|---|
-| 项目 / Release | **2.0** | — |
-| MTZ 主题（免 Root） | 2.0 | `I.Ming-Garamond_v2.0.mtz`（24.9 MiB） |
-| 字体文件（包内） | I.Ming 8.10 + EB Garamond, **wght 400–700** | `fonts/Roboto-Regular.ttf`（43,589,372 B） |
+| 项目 / Release | **2.1** | — |
+| MTZ 主题（免 Root） | 2.1 | `I.Ming-Garamond_v2.1.mtz`（24.9 MiB，26,134,155 B） |
+| 字体文件（包内） | I.Ming 8.10 + EB Garamond, **wght 400–700** | `fonts/Roboto-Regular.ttf`（43,589,424 B） |
 
 改动记录见 [CHANGELOG.md](CHANGELOG.md)。下载见
 [Releases](https://github.com/Cheney34/I.Ming-EBGaramond-MTZ/releases)。
@@ -25,6 +25,7 @@
 | 字形数 / 码位 | 60,597 glyph / 60,017 cmap |
 | 字重 | **可变字体 `wght` 400–700**（默认 400）；`fvar` 7 个命名实例 400/450/…/700；`gvar` + `HVAR` + `STAT`；60,588 / 60,589 个字形有变体数据 |
 | 垂直度量 | hhea 2045 / -671 / 0；OS/2 typo 2045 / -671 / 0；win 2045 / 671（总行高 1.326 em，与 MiSans 同值） |
+| 垂直 bbox | `head.yMax` 2045 / `yMin` −650 —— 8 个超界字形已缩回（见原理 6），全部落在 hhea 度量内 |
 | 西文缩放 | cap height 对齐：I.Ming 的 H 顶 1464 ÷ EB Garamond 的 H 顶 653 = **2.24196**（700 实例另按 1464/654 缩放） |
 | 替换码位 | 367 个（ASCII / Latin-1 / Latin Ext-A·B / 通用标点 / 货币符号里两边 cmap 都有的码位）；其中 365 个有轮廓，`0x2002` / `0x2003` 为空字形两侧皆空不改 |
 | 保留码位 | 空格、NBSP、软连字符、`·`、`—`、`―`、`…` 仍用 I.Ming 原字形 |
@@ -38,7 +39,8 @@
 | 你的情况 | 装什么 | 说明 |
 |---|---|---|
 | 没 Root，只想换字体 | **MTZ** | 主题商店 / 主题壁纸 → 本地导入即可；装完重启一次，再到 设置 → 显示 → 字体 → 字体粗细 拖滑块 |
-| 用的是 v1.0 静态版 | 换 v2.0 | v1.0 没有 `fvar`/`gvar`，小米的「字体粗细」滑块锁死；v2.0 补上了 `wght 400–700` |
+| 用的是 v1.0 静态版 | 换 v2.1 | v1.0 没有 `fvar`/`gvar`，小米的「字体粗细」滑块锁死；v2.0 补上了 `wght 400–700` |
+| 装过 v2.0，觉得文字偏下 | 换 v2.1 | v2.0 的 `head` bbox 被 3 个超界字形撑到 2624（1.28 em），Android 按 bbox 加顶部留白 → 文字下沉；v2.1 把 8 个字形缩回框内 |
 | 想同时换 emoji | 不含 | 本包**只换字体，不动 emoji**；emoji 见作者另一个项目 [chiron-apple-emoji](https://github.com/Cheney34/chiron-apple-emoji) |
 | 想要全角标点居中的版本 | 换 `I.MingCP-8.10.ttf` | 覆盖 `src/I.Ming-8.10.ttf`（并把 `scripts/common.py` 的 `IM_SHA256` 改掉）后重跑；见[构建与发版](docs/构建与发版.md) |
 
@@ -65,7 +67,7 @@ pip install -r requirements.txt
 python scripts/01_fetch_sources.py    # 下载 I.Ming-8.10.ttf + EBGaramond[wght].ttf + 授权文本（约 26 MB）
 python scripts/build_mtz.py           # ① 静态合并 → work/merge/Roboto-Regular.ttf（~30 s）
 python scripts/02_build_vf.py         # ② wght 400–700 可变字体 → work/vf/Roboto-Regular-VF.ttf（2 核约 10–12 min）
-python scripts/03_pack_mtz.py         # ③ 预览 + description.xml + dist/I.Ming-Garamond_v2.0.mtz
+python scripts/03_pack_mtz.py         # ③ 预览 + description.xml + dist/I.Ming-Garamond_v2.1.mtz
 ```
 
 - `build_mtz.py`：`--no-kern`（不移植字距对）、`--static-mtz`（旧路线：再打一份静态 `-static.mtz`）、`--stage`。
@@ -113,6 +115,17 @@ EB Garamond 的 GPOS kern（PairPos format 1/2，含类距）按 `(g1, g2)` 枚�
 值 × 2.24196 后用一个 class-based PairPos(format 2) 新 lookup 追加进 I.Ming 的 kern 特性。
 HarfBuzz 实测 `AV`：1551 → 1237（-314）。
 
+### 6. v2.1：把超界字形缩回 bbox —— 修「字体下沉」/ 通知变形
+
+Android / Skia 的 `includeFontPadding` 取的是字体 bbox（`head.yMax` / `yMin`），不是 hhea。
+I.Ming 里有 3 个字形远在 ascent 之外：`uni2E3A.vert`（竖向二全长划线，yMax 2624 / yMin −1068）、
+`U+3031` `U+3032`（yMax 2515 / yMin −1055）；另有 5 个 EB Garamond 重音复合字到 2070~2098。
+结果 `head.yMax` 被撑到 **2624 = 1.28 em**（ascent 只有 2045）：每个开了 `includeFontPadding` 的 TextView
+顶部多出 0.28 em、底部多出 0.19 em 的空白 → 文字整体下沉，两行通知被撑出卡片而变形。
+
+v2.1 在 `build_mtz.py` 的 `fit_vertical_bbox()` 把这 8 个字形等比缩回框内（保基线 / 绕中心，其余 60,581 个字形一个点不动），
+`head.yMin/yMax` = −650 / 2045 ≤ hhea 度量。
+
 ---
 
 ## 已知限制
@@ -122,7 +135,7 @@ HarfBuzz 实测 `AV`：1551 → 1237（-314）。
 | 中文粗体是合成的 | 一点明体官方只有 Regular 一个字重；400→700 是逐点法线外扩插值，不是手绘 Bold。笔画密集的字在 650–700 会偏黑，预览第 5 页可看 |
 | 没有 <400 的细字重 | `wght` 下限 400：滑块左端即 Regular，想更细请换轻字重源字体（如思源宋体 Light） |
 | 未移植 fi/fl 连字 | I.Ming 没有拉丁连字 lookup，EB Garamond 的 liga（fi / fl / ff）本包没有 |
-| 未做真机长测 | 校验在 fontTools / Pillow / HarfBuzz 层完成（fvar/gvar/HVAR/STAT、实例化对拍、变体 shaping、cmap、度量、zip 结构），还没装到手机上长测 |
+| 未做真机长测 | 校验在 fontTools / Pillow / HarfBuzz 层完成（fvar/gvar/HVAR/STAT、实例化对拍、变体 shaping、cmap、度量、bbox、zip 结构）；v2.1 的 bbox 修复来自真机反馈但还没收到装后回执 |
 | 西文覆盖范围 | 只替换两边 cmap 都有的 367 个西文码位；I.Ming 缺的 Latin Ext-B 等码位没有补 |
 | MTZ 签名 | 不同机型 / 系统版本的签名校验策略不同，提示「主题不兼容」时需自己重签 |
 | 酷安 / 微博不跟随 | 这类 App 自带字体或渲染器，任何系统级字体替换都无效 |

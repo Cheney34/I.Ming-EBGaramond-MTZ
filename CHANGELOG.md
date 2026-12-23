@@ -4,6 +4,28 @@
 
 ---
 
+## 2.1 — 2026-12-23 — 修「字体下沉」：把超界字形缩回 head bbox
+
+真机反馈：v2.0 装上后文字整体偏下、微信通知被撑变形。
+根因：Android/Skia 的 includeFontPadding 用字体 bbox（`head.yMax` / `yMin`）而不是 hhea；
+I.Ming 的 `uni2E3A.vert`（yMax 2624 / yMin −1068）、`U+3031` `U+3032`（yMax 2515 / yMin −1055）把 bbox 撑到
+2624（1.28 em），再加上 5 个 EB Garamond 重音复合字（2070~2098）超 ascent 2045 ——
+每个 TextView 顶部多 0.28 em、底部多 0.19 em，文字下沉、两行通知撑出卡片。
+
+### 修复
+
+- `scripts/build_mtz.py` 新增 `fit_vertical_bbox()`：把 8 个超界字形缩回 `[−desc, asc]`（保基线 / 绕中心，按情况），其余 60,581 个字形不动；
+  合并后 `head.yMin/yMax` = −650 / 2045 ≤ hhea (2045 / −671)。
+- `common.py` VERSION 2.0 → 2.1；`03_pack_mtz.py` 预览脚注改 v2.1；CI 增加 `hhea == (2045, −671)` 与 `head.yMax ≤ ascent、head.yMin ≥ descent` 断言。
+- 重跑：`work/merge` → `work/vf`（60,588 gvar / HVAR / STAT / fvar 不变）→ `I.Ming-Garamond_v2.1.mtz`。
+
+### 实测
+
+- VF：43,589,424 B；`head.yMax/yMin` = 2045 / −650；`gvar` 变体 60,588 个字形；400/700 实例与 master 对拍一致。
+- MTZ v2.1：24.9 MiB（26,134,155 B），`sha256 = e1912aa292c572859fa3f1342bc361d872ce0023d5329b6adff18bd340369ef7`。
+
+---
+
 ## 2.0 — 2026-12-23 — 可变字重（修「字体粗细」滑块）
 
 v1.0 是静态单字重，没有 `fvar` / `gvar`；小米的「字体粗细」滑块靠 `wght` 轴做无级插值，轴没了就拖不动
