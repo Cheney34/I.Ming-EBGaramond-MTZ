@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""I.Ming 8.10 × EB Garamond · MIUI / HyperOS MTZ — 共用常量与路径。"""
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC_DIR = os.path.join(ROOT, "src")
+WORK_DIR = os.path.join(ROOT, "work")
+DIST_DIR = os.path.join(ROOT, "dist")
+
+IM_PATH = os.path.join(SRC_DIR, "I.Ming-8.10.ttf")
+EB_PATH = os.path.join(SRC_DIR, "EBGaramond-VF.ttf")
+
+VERSION = "1.0"
+TITLE = "一点明体 × EB Garamond"
+AUTHOR = "I.Ming × EB Garamond"
+OUT_NAME = "I.Ming-Garamond_v%s.mtz" % VERSION
+
+# ── 源字体：固定 URL + sha256（上游移动分支 / 换版本时脚本直接报错） ──
+IM_URL = "https://raw.githubusercontent.com/ichitenfont/I.Ming/master/8.10/I.Ming-8.10.ttf"
+IM_SHA256 = "cba13b75b050d671b611d0063147262e421e14359ad4530948b070f56111f0f3"
+EB_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/EBGaramond%5Bwght%5D.ttf"
+EB_SHA256 = "ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027"
+OFL_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/OFL.txt"
+OFL_SHA256 = "0985066662eb755ed3683ae5482a81a9195b49ce3f7e165cc2388b3dbece7dd7"
+IPA_URL = "https://raw.githubusercontent.com/ichitenfont/I.Ming/master/8.10/IPA_Font_License_Agreement_v1.0.md"
+
+# ── 构建参数（build_mtz.py 读） ─────────────────────────────────────────────
+# 从 EB Garamond 取字形的码位块（与 chiron-font/build_v5.py 的 targets() 同一策略）
+BLOCKS = [
+    (0x21, 0x7E),      # ASCII（空格除外）
+    (0xC0, 0x24F),     # Latin-1 补充 + Latin Extended-A/B
+    (0x1E00, 0x1EFF),  # Latin Extended Additional
+    (0x2000, 0x206F),  # 通用标点
+    (0x20A0, 0x20BF),  # 货币符号
+]
+# 保留 I.Ming 原字形的码位：CJK 语境的空格/NBSP/软连字符/间隔号/破折号/省略号
+KEEP = {0x20, 0x00A0, 0x00AD, 0x00B7, 0x2014, 0x2015, 0x2026}
+# 只给这几个块移植 EB Garamond 的字距对（全量 50235 对太大，核心区已覆盖日常西文）
+KERN_BLOCKS = [(0x21, 0x7E), (0xC0, 0xFF)]
+
+# 垂直度量目标：总行高 1.326 em（MiSans 的 1044 + 282 = 1.326），
+# 字框中心对齐数字墨迹中心，避免状态栏电量数字下沉。
+LINE_TOTAL_EM = 1.326

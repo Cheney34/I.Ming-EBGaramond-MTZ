@@ -1,0 +1,19 @@
+# --- source fonts (downloaded by scripts/01_fetch_sources.py, never committed) ---
+src/
+
+# --- build intermediates and outputs ---
+work/
+dist/
+*.mtz
+
+# --- python ---
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# --- os / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
