@@ -35,11 +35,11 @@ jobs:
           python scripts/build_mtz.py
           python scripts/02_build_vf.py
           python scripts/03_pack_mtz.py
-          test -s dist/I.Ming-Garamond_v2.0.mtz
+          test -s dist/I.Ming-Garamond_v2.1.mtz
           python - <<'EOF'
           import zipfile
           from fontTools.ttLib import TTFont
-          z = zipfile.ZipFile('dist/I.Ming-Garamond_v2.0.mtz')
+          z = zipfile.ZipFile('dist/I.Ming-Garamond_v2.1.mtz')
           assert z.testzip() is None
           names = z.namelist()
           assert 'fonts/Roboto-Regular.ttf' in names and 'description.xml' in names
@@ -50,6 +50,8 @@ jobs:
           ax = f['fvar'].axes[0]
           assert (ax.axisTag, ax.minValue, ax.defaultValue, ax.maxValue) == ('wght', 400, 400, 700), ax.asdict()
           assert 'gvar' in f and 'HVAR' in f and 'STAT' in f
+          assert (f['hhea'].ascent, f['hhea'].descent) == (2045, -671)
+          assert f['head'].yMax <= f['hhea'].ascent and f['head'].yMin >= f['hhea'].descent, (f['head'].yMax, f['head'].yMin)
           print('mtz ok', len(names), 'entries; fvar wght', ax.minValue, ax.defaultValue, ax.maxValue)
           EOF
 

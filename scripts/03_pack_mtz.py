@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""03 · 用 work/vf 里的 wght 400–700 可变字体出 MTZ（v2.0，粗体滑块可调）。
+"""03 · 用 work/vf 里的 wght 400–700 可变字体出 MTZ（v2.1，粗体滑块可调 + bbox 缩回）。
 
 - fonts/Roboto-Regular.ttf  → work/vf/Roboto-Regular-VF.ttf
 - description.xml            → <fontWeight> 与 fvar 命名实例一致（WEIGHTS）
@@ -78,9 +78,9 @@ def weight_page(stage):
         d.text((200, y + 66), "Aa Bb 0123456789 — I.Ming × EB Garamond", font=F(40, w), fill="#1a1a1a")
         y += 150
     d.line((72, y + 10, 1008, y + 10), fill="#ededed", width=2)
-    d.text((72, y + 44), "拖不动滑块时：确认装的是 v2.0（fvar wght 400–700），重启一次再试。",
+    d.text((72, y + 44), "拖不动滑块时：确认装的是 v2.1（fvar wght 400–700），重启一次再试。",
            font=F(28, 400), fill="#b3b3b3")
-    d.text((72, 1740), "I.Ming 8.10 × EB Garamond  ·  MTZ v2.0  ·  variable", font=F(26, 400), fill="#c2c2c2")
+    d.text((72, 1740), "I.Ming 8.10 × EB Garamond  ·  MTZ v2.1  ·  variable", font=F(26, 400), fill="#c2c2c2")
     im.save(os.path.join(stage, "preview", "preview_fonts_4.jpg"), quality=93)
 
 

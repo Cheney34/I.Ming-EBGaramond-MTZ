@@ -11,7 +11,7 @@ DIST_DIR = os.path.join(ROOT, "dist")
 IM_PATH = os.path.join(SRC_DIR, "I.Ming-8.10.ttf")
 EB_PATH = os.path.join(SRC_DIR, "EBGaramond-VF.ttf")
 
-VERSION = "2.0"
+VERSION = "2.1"
 TITLE = "一点明体 × EB Garamond"
 AUTHOR = "I.Ming × EB Garamond"
 OUT_NAME = "I.Ming-Garamond_v%s.mtz" % VERSION
