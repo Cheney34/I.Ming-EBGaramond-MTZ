@@ -13,8 +13,9 @@ v1.0 的静态单字重没有 fvar，滑块就调不动。
   designspace wght 400..700（默认 400）→ varLib.build → fvar / gvar / HVAR / STAT
 
 用法（在仓库根目录）:
-    python3 scripts/02_build_vf.py            # 生成两个 master 并合成 VF → work/vf/Roboto-Regular-VF.ttf
-    python3 scripts/02_build_vf.py --masters  # 只生成 master-700.ttf（调试）
+    python3 scripts/02_build_vf.py                    # 标准版（D=42.6）→ work/vf/Roboto-Regular-VF.ttf
+    python3 scripts/02_build_vf.py --variant bold     # 粗版（D=52）  → work/vf-bold/Roboto-Regular-VF.ttf
+    python3 scripts/02_build_vf.py --masters          # 只生成 master-700.ttf（调试）
 """
 import argparse
 import os
@@ -34,19 +35,23 @@ from fontTools.varLib import build as varlib_build
 from fontTools.varLib.instancer import instantiateVariableFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import (SRC_DIR, BLOCKS, KEEP, WEIGHTS, VF_MIN, VF_DEF, VF_MAX, VF_D,
-                    MERGE_PATH, VF_PATH)
+from common import (SRC_DIR, BLOCKS, KEEP, WEIGHTS, VF_MIN, VF_DEF, VF_MAX,
+                    MERGE_PATH, VARIANTS, DEFAULT_VARIANT, vf_paths)
 from synth import glyph_geometry, offset_points
 
 BASE = MERGE_PATH                              # work/merge/Roboto-Regular.ttf（01 的产物）
 EBVF = os.path.join(SRC_DIR, "EBGaramond-VF.ttf")
-OUT = os.path.dirname(VF_PATH)                 # work/vf/
-M400 = os.path.join(OUT, "master-400.ttf")
-M700 = os.path.join(OUT, "master-700.ttf")
-VF = VF_PATH
 
+OUT = M400 = M700 = VF = None
+D = None
 W_MIN, W_DEF, W_MAX = VF_MIN, VF_DEF, VF_MAX
-D = VF_D
+
+
+def configure(variant=DEFAULT_VARIANT):
+    """按分支设置输出目录与外扩量：standard=D42.6 / bold=D52。"""
+    global OUT, M400, M700, VF, D
+    OUT, M400, M700, VF = vf_paths(variant)
+    D = VARIANTS[variant]["vf_d"]
 
 
 def _bounds(font, name):
@@ -215,8 +220,12 @@ def build_vf():
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--variant", choices=sorted(VARIANTS), default=DEFAULT_VARIANT,
+                    help="standard=标准版(D=42.6) / bold=粗版(D=52)")
     ap.add_argument("--masters", action="store_true", help="只生成 master-700 就退出")
     a = ap.parse_args()
+    configure(a.variant)
+    print("variant=%s  D=%s  out=%s" % (a.variant, D, VF), flush=True)
     if a.masters or not os.path.exists(M400) or not os.path.exists(M700):
         build_masters()
     if not a.masters:

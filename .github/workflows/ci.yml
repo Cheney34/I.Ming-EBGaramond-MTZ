@@ -9,6 +9,15 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: standard
+            out: I.Ming-Garamond_v2.3_Standard.mtz
+          - variant: bold
+            out: I.Ming-Garamond_v2.3_Bold.mtz
+    name: check (${{ matrix.variant }})
     steps:
       - uses: actions/checkout@v4
 
@@ -25,26 +34,30 @@ jobs:
       - name: Sanity check constants and syntax
         run: |
           cd scripts
-          python -c "import common; print('version', common.VERSION, 'title', common.TITLE); print('blocks', len(common.BLOCKS), 'kern', common.KERN_BLOCKS, 'line', common.LINE_TOTAL_EM, 'weights', common.WEIGHTS); print('im sha', common.IM_SHA256[:12], 'eb sha', common.EB_SHA256[:12]); [compile(p.read_text(encoding='utf-8'), str(p), 'exec') for p in __import__('pathlib').Path('.').glob('*.py')]; print('ok')"
+          python -c "import common; print('version', common.VERSION, 'title', common.TITLE); print('blocks', len(common.BLOCKS), 'kern', common.KERN_BLOCKS, 'line', common.LINE_TOTAL_EM, 'weights', common.WEIGHTS); print('variants', {k: v['vf_d'] for k, v in common.VARIANTS.items()}); print('im sha', common.IM_SHA256[:12], 'eb sha', common.EB_SHA256[:12]); [compile(p.read_text(encoding='utf-8'), str(p), 'exec') for p in __import__('pathlib').Path('.').glob('*.py')]; print('ok')"
 
       - name: Fetch sources
         run: python scripts/01_fetch_sources.py
 
-      - name: Smoke build MTZ (static merge -> VF -> MTZ)
+      - name: Smoke build MTZ (${{ matrix.variant }})
         run: |
           python scripts/build_mtz.py
-          python scripts/02_build_vf.py
-          python scripts/03_pack_mtz.py
-          test -s dist/I.Ming-Garamond_v2.2.mtz
-          python - <<'EOF'
-          import zipfile
+          python scripts/02_build_vf.py --variant "${{ matrix.variant }}"
+          python scripts/03_pack_mtz.py --variant "${{ matrix.variant }}"
+          test -s "dist/${{ matrix.out }}"
+          python - "${{ matrix.out }}" "${{ matrix.variant }}" <<'EOF'
+          import sys, zipfile
           from fontTools.ttLib import TTFont
-          z = zipfile.ZipFile('dist/I.Ming-Garamond_v2.2.mtz')
+          out, variant = sys.argv[1], sys.argv[2]
+          z = zipfile.ZipFile('dist/' + out)
           assert z.testzip() is None
           names = z.namelist()
           assert 'fonts/Roboto-Regular.ttf' in names and 'description.xml' in names
           xml = z.read('description.xml').decode('utf-8')
+          assert '<version>2.3</version>' in xml
           assert '<fontWeight>400,450,500,550,600,650,700</fontWeight>' in xml
+          expect = ' · 标准版' if variant == 'standard' else ' · 粗版'
+          assert expect in xml, xml[:300]
           open('vf-chk.ttf', 'wb').write(z.read('fonts/Roboto-Regular.ttf'))
           f = TTFont('vf-chk.ttf', lazy=True)
           ax = f['fvar'].axes[0]
@@ -52,7 +65,7 @@ jobs:
           assert 'gvar' in f and 'HVAR' in f and 'STAT' in f
           assert (f['hhea'].ascent, f['hhea'].descent) == (2045, -671)
           assert f['head'].yMax <= f['hhea'].ascent and f['head'].yMin >= f['hhea'].descent, (f['head'].yMax, f['head'].yMin)
-          print('mtz ok', len(names), 'entries; fvar wght', ax.minValue, ax.defaultValue, ax.maxValue)
+          print('mtz ok', variant, len(names), 'entries; fvar wght', ax.minValue, ax.defaultValue, ax.maxValue)
           EOF
 
       - name: Check required docs are present

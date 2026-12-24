@@ -4,6 +4,36 @@
 
 ---
 
+## 2.3 — 2026-12-24 — 双分支：标准版（D=42.6） / 粗版（D=52.0）
+
+社区（酷安等）与真机反馈：在 90% 系统字号、100% 粗下，v2.2 的 700 档仍只像「中粗 / 半粗」，不够 bold。
+同时排查发现：部分用户用第三方工具重打包或直接替换 TTF 导入，丢了 `description.xml` 的 `<fontWeight>` 7 档列表 /
+只加载了默认 400 实例，系统把「100% 粗」做成伪粗体（实测仅约等于 550 档），这样的路径下怎么调 700 master 都不会变。
+v2.3 因此不再把所有需求押在一个 `VF_D` 上，而是同一版本拆成两条分支。
+
+### 变更
+
+- `scripts/common.py`：`VERSION` 2.2 → 2.3；新增 `VARIANTS = {standard, bold}`：
+  - 标准版：`VF_D_STANDARD = 42.6`（与 v2.2 同粗细），VF → `work/vf/`，产物 `I.Ming-Garamond_v2.3_Standard.mtz`；
+  - 粗版：`VF_D_BOLD = 52.0`（外扩 +22.1%），VF → `work/vf-bold/`，产物 `I.Ming-Garamond_v2.3_Bold.mtz`；
+  - `title` 分别加「· 标准版」/「· 粗版」，两包可在主题列表里区分。
+- `scripts/02_build_vf.py`：新增 `--variant standard|bold`，按分支选择输出目录与外扩量 D；`--masters` 不变。
+- `scripts/03_pack_mtz.py`：新增 `--variant standard|bold`；预览第 5 页、description.xml（version 2.3 / 对应标题 / 描述 / 7 档 fontWeight）随分支生成。
+- CI 改为 matrix 两分支并行冒烟构建与断言（`dist/I.Ming-Garamond_v2.3_Standard.mtz`、`..._Bold.mtz`）。
+- 文档同步：README、CHANGELOG、release-notes、构建与发版、SOURCE_INDEX、THIRD-PARTY；新增 `docs/preview_v23_compare.jpg` 同字号对比图。
+
+### 实测
+
+- `一` 笔画厚度（bbox 高 @2048）：400 → 207；标准版 700 → 311（+50.2%）；粗版 700 → **333**（+60.9% vs 400，+7.1% vs 标准版 700）。
+- 48px 纯中文 wght 700 墨色覆盖率：标准版 37.0% → 粗版 38.6%；密字（國/體/書/齋/鬱/囊/龜）62px：52.7% → 55.1%，仍可辨、未并死。
+- 90px「一」渲染厚度：标准版 700 13.31px → 粗版 14.31px（+7.5%）；400 端两版同为 8.63px（完全一致）。
+- VF：标准版 43,592,716 B（master-700 28,667,172 B）；粗版 43,601,928 B（master-700 28,810,840 B）；
+  两版均 60,597 glyph / 60,017 cmap / gvar 60,588 / fvar 7 实例 / HVAR + STAT，`head` bbox −650 / 2045、hhea 2045 / −671。
+- MTZ 标准版：27.64 MiB（28,985,125 B），`sha256 = 74713ef923844752f6851cef839b9f488a9dffd8e8df2cac840acd741c66ac1f`。
+- MTZ 粗版：28.31 MiB（29,684,130 B），`sha256 = f525dd2b83907dfbf6990d8fe43c87b57a970874967a536648965e5280ded76d`。
+
+---
+
 ## 2.2 — 2026-12-24 — 最粗档加粗：`VF_D` 21.3 → 42.6
 
 真机反馈：v2.1 的「最粗」还是不够粗 —— 拖到最右只像别家字体的细档。
