@@ -11,9 +11,10 @@ DIST_DIR = os.path.join(ROOT, "dist")
 IM_PATH = os.path.join(SRC_DIR, "I.Ming-8.10.ttf")
 EB_PATH = os.path.join(SRC_DIR, "EBGaramond-VF.ttf")
 
-VERSION = "2.3"
+VERSION = "2.2"
 TITLE = "一点明体 × EB Garamond"
 AUTHOR = "I.Ming × EB Garamond"
+OUT_NAME = "I.Ming-Garamond_v%s.mtz" % VERSION
 
 # ── 源字体：固定 URL + sha256（上游移动分支 / 换版本时脚本直接报错） ──
 IM_URL = "https://raw.githubusercontent.com/ichitenfont/I.Ming/master/8.10/I.Ming-8.10.ttf"
@@ -46,49 +47,12 @@ LINE_TOTAL_EM = 1.326
 # description.xml 的 <fontWeight> 档位 = fvar 命名实例（每 50 一档）
 WEIGHTS = [400, 450, 500, 550, 600, 650, 700]
 VF_MIN, VF_DEF, VF_MAX = 400, 400, 700
-
-# v2.3 起同一版本走两个分支：标准版沿用 v2.2（D=42.6），粗版把 700 master 推到 D=52。
 # 700 master 的 CJK 外扩量（font units @2048）：
-#   v1.0–v2.1 = 21.3（Noto Serif SC Regular→Bold 量级）
-#   v2.2 / v2.3 标准版 = 42.6（翻倍，粗体明显重一档）
-#   v2.3 粗版 = 52.0（+22%，手机 90% 字号下从「中粗」跨到更醒目的粗体观感）
-# synth.py 的碰撞限幅（每点最多走相邻轮廓间距的 45%）保证密字/细笔画在 650–700 自己收住；
-# 55 以上部分密字开始并笔（试过 70 会成黑块），所以 52 是粗版取的稳妥上限。
-VF_D_STANDARD = 42.6
-VF_D_BOLD = 52.0
-
-VARIANTS = {
-    "standard": {
-        "label": "标准版",
-        "vf_d": VF_D_STANDARD,
-        "vf_subdir": "vf",
-        "out_name": "I.Ming-Garamond_v%s_Standard.mtz" % VERSION,
-        "title": TITLE + " · 标准版",
-        "desc_zh": "一点明体 8.10（传承字形）· 西文 EB Garamond · 可变字重 wght 400–700 · 标准版（沿用 v2.2 粗细 D=42.6）",
-        "desc_en": "I.Ming 8.10 (inherited glyphs) · EB Garamond Latin · variable wght 400-700 · Standard (same as v2.2, D=42.6)",
-    },
-    "bold": {
-        "label": "粗版",
-        "vf_d": VF_D_BOLD,
-        "vf_subdir": "vf-bold",
-        "out_name": "I.Ming-Garamond_v%s_Bold.mtz" % VERSION,
-        "title": TITLE + " · 粗版",
-        "desc_zh": "一点明体 8.10（传承字形）· 西文 EB Garamond · 可变字重 wght 400–700 · 粗版（700 档更粗，D=52）",
-        "desc_en": "I.Ming 8.10 (inherited glyphs) · EB Garamond Latin · variable wght 400-700 · Bold (heavier 700 master, D=52)",
-    },
-}
-DEFAULT_VARIANT = "standard"
-VF_D = VARIANTS[DEFAULT_VARIANT]["vf_d"]       # 兼容旧脚本/文档引用
-OUT_NAME = VARIANTS[DEFAULT_VARIANT]["out_name"]
+# v1.0–v2.1 = 21.3（Noto Serif SC Regular→Bold 的 (A700-A400)/P400 = 10.4@1000 × 2.048）；
+# v2.2 起翻倍到 42.6 —— 上一版 700 看起来只像半粗，最粗还不及常用字体的细/常规黑度；
+# 42.6 在 synth.py 的碰撞限幅（每点最多走相邻轮廓间距的 45%）内，粗体可见地“重”一档，
+# 细笔画/密字会被限幅卡住，不会并死。想再粗/再收可改这个值（38 保守 / 48 特粗）。
+VF_D = 42.6
 
 MERGE_PATH = os.path.join(WORK_DIR, "merge", "Roboto-Regular.ttf")
-
-
-def vf_paths(variant=DEFAULT_VARIANT):
-    """返回某分支的 (vf_dir, master-400, master-700, VF) 路径。"""
-    v = VARIANTS[variant]
-    d = os.path.join(WORK_DIR, v["vf_subdir"])
-    return d, os.path.join(d, "master-400.ttf"), os.path.join(d, "master-700.ttf"), os.path.join(d, "Roboto-Regular-VF.ttf")
-
-
-VF_PATH = vf_paths(DEFAULT_VARIANT)[3]
+VF_PATH = os.path.join(WORK_DIR, "vf", "Roboto-Regular-VF.ttf")

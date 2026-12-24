@@ -28,5 +28,5 @@
 
 ## 关于 Release 附件
 
-Release 附件里的 `I.Ming-Garamond_v2.3_Standard.mtz` 与 `I.Ming-Garamond_v2.3_Bold.mtz` 是作者用上述脚本构建的成品，
+Release 附件里的 `I.Ming-Garamond_v2.2.mtz` 是作者用上述脚本构建的成品，
 依 I.Ming（IPA 1.0）与 EB Garamond（OFL 1.1）原授权分发；附件的存在不改变上述授权状况。
