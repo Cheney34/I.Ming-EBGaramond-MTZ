@@ -11,10 +11,9 @@ DIST_DIR = os.path.join(ROOT, "dist")
 IM_PATH = os.path.join(SRC_DIR, "I.Ming-8.10.ttf")
 EB_PATH = os.path.join(SRC_DIR, "EBGaramond-VF.ttf")
 
-VERSION = "2.2"
+VERSION = "2.4"
 TITLE = "一点明体 × EB Garamond"
 AUTHOR = "I.Ming × EB Garamond"
-OUT_NAME = "I.Ming-Garamond_v%s.mtz" % VERSION
 
 # ── 源字体：固定 URL + sha256（上游移动分支 / 换版本时脚本直接报错） ──
 IM_URL = "https://raw.githubusercontent.com/ichitenfont/I.Ming/master/8.10/I.Ming-8.10.ttf"
@@ -47,12 +46,58 @@ LINE_TOTAL_EM = 1.326
 # description.xml 的 <fontWeight> 档位 = fvar 命名实例（每 50 一档）
 WEIGHTS = [400, 450, 500, 550, 600, 650, 700]
 VF_MIN, VF_DEF, VF_MAX = 400, 400, 700
-# 700 master 的 CJK 外扩量（font units @2048）：
-# v1.0–v2.1 = 21.3（Noto Serif SC Regular→Bold 的 (A700-A400)/P400 = 10.4@1000 × 2.048）；
-# v2.2 起翻倍到 42.6 —— 上一版 700 看起来只像半粗，最粗还不及常用字体的细/常规黑度；
-# 42.6 在 synth.py 的碰撞限幅（每点最多走相邻轮廓间距的 45%）内，粗体可见地“重”一档，
-# 细笔画/密字会被限幅卡住，不会并死。想再粗/再收可改这个值（38 保守 / 48 特粗）。
-VF_D = 42.6
+
+# v2.4 起同一版本走两个分支：
+#   标准版 standard：沿用 v2.2（700 master D=42.6，碰撞限幅 0.45，西文 EBG 700）
+#   粗版   bold    ：整条 wght 轴都比标准版重 ——
+#                    master 400 = 标准版 700（同一份轮廓，D=42.6 / 0.45 / EBG 700）
+#                    master 700 = D=70.0（碰撞限幅 0.65，西文 EBG 800）
+#                    → 同一 wght 下粗版恒比标准版粗；700 档再比标准版 700 重约 25% 墨量。
+# synth.py 的碰撞限幅默认 0.45（每点最多走相邻轮廓间距的 45%）；粗版把它放宽到 0.65 才够厚，
+# 0.45 时 D=52 以上几乎全被钳制（v2.3 的 D=52 实测与标准版 700 几乎无差，已撤回）。
+VF_D_STANDARD = 42.6
+VF_CLEARANCE_STANDARD = 0.45
+VF_LATIN_STANDARD = 700
+VF_D_BOLD = 70.0
+VF_CLEARANCE_BOLD = 0.65
+VF_LATIN_BOLD = 800
+
+VARIANTS = {
+    "standard": {
+        "label": "标准版",
+        "vf_d": VF_D_STANDARD,
+        "vf_clearance": VF_CLEARANCE_STANDARD,
+        "vf_latin_weight": VF_LATIN_STANDARD,
+        "vf_subdir": "vf",
+        "out_name": "I.Ming-Garamond_v%s_Standard.mtz" % VERSION,
+        "title": TITLE + " · 标准版",
+        "desc_zh": "一点明体 8.10（传承字形）· 西文 EB Garamond · 可变字重 wght 400–700 · 标准版（沿用 v2.2 粗细 D=42.6）",
+        "desc_en": "I.Ming 8.10 (inherited glyphs) · EB Garamond Latin · variable wght 400-700 · Standard (same as v2.2, D=42.6)",
+    },
+    "bold": {
+        "label": "粗版",
+        "vf_d": VF_D_BOLD,
+        "vf_clearance": VF_CLEARANCE_BOLD,
+        "vf_latin_weight": VF_LATIN_BOLD,
+        "vf_subdir": "vf-bold",
+        "out_name": "I.Ming-Garamond_v%s_Bold.mtz" % VERSION,
+        "title": TITLE + " · 粗版",
+        "desc_zh": "一点明体 8.10（传承字形）· 西文 EB Garamond · 可变字重 wght 400–700 · 粗版（整条轴更重：400 档=标准版 700，700 档 D=70 / 限幅 0.65 / 西文 EBG 800）",
+        "desc_en": "I.Ming 8.10 (inherited glyphs) · EB Garamond Latin · variable wght 400-700 · Bold (whole axis heavier: 400 = Standard 700; 700 = D=70, clearance 0.65, EBG 800)",
+    },
+}
+DEFAULT_VARIANT = "standard"
+VF_D = VARIANTS[DEFAULT_VARIANT]["vf_d"]       # 兼容旧脚本/文档引用
+OUT_NAME = VARIANTS[DEFAULT_VARIANT]["out_name"]
 
 MERGE_PATH = os.path.join(WORK_DIR, "merge", "Roboto-Regular.ttf")
-VF_PATH = os.path.join(WORK_DIR, "vf", "Roboto-Regular-VF.ttf")
+
+
+def vf_paths(variant=DEFAULT_VARIANT):
+    """返回某分支的 (vf_dir, master-400, master-700, VF) 路径。"""
+    v = VARIANTS[variant]
+    d = os.path.join(WORK_DIR, v["vf_subdir"])
+    return d, os.path.join(d, "master-400.ttf"), os.path.join(d, "master-700.ttf"), os.path.join(d, "Roboto-Regular-VF.ttf")
+
+
+VF_PATH = vf_paths(DEFAULT_VARIANT)[3]

@@ -4,6 +4,39 @@
 
 ---
 
+## 2.4 — 2026-12-24 — 双分支（标准版 D=42.6 / 粗版重做：整条轴更重）
+
+> v2.3（粗版 700 档 D=52.0）因为与标准版 700 几乎无差，已**撤回并下架**；v2.4 重新制作粗版。
+
+社区与真机反馈：v2.2 的 700 档在手机 90% 字号、100% 粗下仍不够粗；同时排查到第三方重打包丢了
+`description.xml` 的 `<fontWeight>` 7 档 / 只用默认 400 实例时，「100% 粗」会变成伪粗体（约 550 档观感）。
+v2.3 试过只把 700 master 外扩从 42.6 提到 52.0，但碰撞限幅 0.45 早把笔画钳住：48px 中文覆盖率仅 37.0% → 38.6%（+4.2%），
+用户反馈粗版和标准版最粗一模一样，遂整版撤回。v2.4 重做粗版：
+
+### 变更
+
+- `scripts/common.py`：`VERSION` 2.2 → 2.4；双分支 `VARIANTS = {standard, bold}`：
+  - 标准版 `standard`：`VF_D_STANDARD=42.6`、`VF_CLEARANCE_STANDARD=0.45`、`VF_LATIN_STANDARD=700`（沿用 v2.2）；产物 `I.Ming-Garamond_v2.4_Standard.mtz`；
+  - 粗版 `bold`：整条 `wght` 轴更重 —— `master 400 = 标准版 700`，`master 700` 用 `VF_D_BOLD=70.0`、`VF_CLEARANCE_BOLD=0.65`、`VF_LATIN_BOLD=800`；产物 `I.Ming-Garamond_v2.4_Bold.mtz`；
+  - `title` 分别加「· 标准版」/「· 粗版」，两包可在主题列表里区分。
+- `scripts/02_build_vf.py`：`--variant standard|bold`；标准版沿用单 master-700 流程；粗版一次几何遍历同时产出两个 master（同一套原始边界距离，分别按 0.45 / 0.65 限幅），`--masters` 只生成 master 文件；
+  粗版锁定 `head` bbox 为 −650 / 2045，避免 Android `includeFontPadding` 被粗版默认轮廓的 EBG700 重音字形（yMax 2220）撑下沉。
+- `scripts/03_pack_mtz.py`：`--variant standard|bold`；预览第 5 页、description.xml（version 2.4 / 对应标题 / 描述 / 7 档 fontWeight）随分支生成。
+- CI 改为 matrix 两分支并行冒烟构建与断言（`dist/I.Ming-Garamond_v2.4_Standard.mtz`、`..._Bold.mtz`）。
+- 文档同步：README、CHANGELOG、release-notes、构建与发版、SOURCE_INDEX、THIRD-PARTY；新增 `docs/preview_v24_compare.jpg` 同字重对比图。
+
+### 实测
+
+- 48px 纯中文每字墨量：标准版 400/550/700 = 401.6 / 558.3 / 726.4；粗版 400/550/700 = 726.4 / 818.3 / 909.1；700 档 **+25.2%**；
+  粗版 400 档相对标准版 400：**+80.9%**；同一 wght 下粗版全程更粗。
+- `一` 笔画厚度（bbox 高 @2048）：标准版 400 = 207、700 = 311；粗版 400 = 标准版 700 = 311、粗版 700 = 377。
+- VF：标准版 `43,592,716 B`；粗版 `46,310,056 B`；
+  两版均 60,597 glyph / 60,017 cmap / gvar 60,588 / fvar 7 实例 / HVAR + STAT，`head` bbox −650 / 2045、hhea 2045 / −671。
+- MTZ 标准版：27.64 MiB（28,985,095 B），`sha256 = 03e1bd200f11727576cecdc3883cd81bc6bf29fd2eae2aac0a900576bda16337`。
+- MTZ 粗版：30.63 MiB（32,118,366 B），`sha256 = c66cc004052c7c0d4703471d170a9446deb94e1a6c3ff8d396b37b73bfd13596`。
+
+---
+
 ## 2.2 — 2026-12-24 — 最粗档加粗：`VF_D` 21.3 → 42.6
 
 真机反馈：v2.1 的「最粗」还是不够粗 —— 拖到最右只像别家字体的细档。

@@ -5,16 +5,21 @@
 为什么：小米的「字体粗细」滑块靠字体里 fvar/gvar 的 wght 轴做无级插值；
 v1.0 的静态单字重没有 fvar，滑块就调不动。
 
-做法（两个 master）：
-  master 400 = build/merge/Roboto-Regular.ttf 原样
-  master 700 = 拉丁/数字（367 个替换码位）→ EB Garamond VF 实例化到 wght=700 的**真粗体**
-               其余（CJK、假名、全角标点、希腊、西里尔、IPA…）→ synth.py 沿法线外扩 D 单位
-               （碰撞限幅 clamp，避免细笔画并死、包围盒不变宽，字宽不变）
-  designspace wght 400..700（默认 400）→ varLib.build → fvar / gvar / HVAR / STAT
+两个分支：
+  standard（标准版，沿用 v2.2）：
+    master 400 = work/merge/Roboto-Regular.ttf 原样
+    master 700 = 拉丁 EBG 700 + 其余字形法线外扩 D=42.6（碰撞限幅 0.45）
+  bold（粗版，v2.4 起）：
+    master 400 = 标准版 700（同一份轮廓：D=42.6 / 限幅 0.45 / 西文 EBG 700）
+    master 700 = 拉丁 EBG 800 + 其余字形法线外扩 D=70.0（碰撞限幅 0.65）
+    → 同一 wght 下粗版全程比标准版粗；700 档额外再重一档
+
+designspace wght 400..700（默认 400）→ varLib.build → fvar / gvar / HVAR / STAT
 
 用法（在仓库根目录）:
-    python3 scripts/02_build_vf.py            # 生成两个 master 并合成 VF → work/vf/Roboto-Regular-VF.ttf
-    python3 scripts/02_build_vf.py --masters  # 只生成 master-700.ttf（调试）
+    python3 scripts/02_build_vf.py                    # 标准版（D=42.6）→ work/vf/Roboto-Regular-VF.ttf
+    python3 scripts/02_build_vf.py --variant bold     # 粗版（D=70, 限幅 0.65, EBG800）→ work/vf-bold/Roboto-Regular-VF.ttf
+    python3 scripts/02_build_vf.py --masters          # 只生成 master 文件（调试）
 """
 import argparse
 import os
@@ -34,19 +39,29 @@ from fontTools.varLib import build as varlib_build
 from fontTools.varLib.instancer import instantiateVariableFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import (SRC_DIR, BLOCKS, KEEP, WEIGHTS, VF_MIN, VF_DEF, VF_MAX, VF_D,
-                    MERGE_PATH, VF_PATH)
+from common import (SRC_DIR, BLOCKS, KEEP, WEIGHTS, VF_MIN, VF_DEF, VF_MAX,
+                    MERGE_PATH, VARIANTS, DEFAULT_VARIANT, vf_paths)
+import synth
 from synth import glyph_geometry, offset_points
 
 BASE = MERGE_PATH                              # work/merge/Roboto-Regular.ttf（01 的产物）
 EBVF = os.path.join(SRC_DIR, "EBGaramond-VF.ttf")
-OUT = os.path.dirname(VF_PATH)                 # work/vf/
-M400 = os.path.join(OUT, "master-400.ttf")
-M700 = os.path.join(OUT, "master-700.ttf")
-VF = VF_PATH
 
+OUT = M400 = M700 = VF = None
+VARIANT = DEFAULT_VARIANT
+D = None
+CLEARANCE = None
 W_MIN, W_DEF, W_MAX = VF_MIN, VF_DEF, VF_MAX
-D = VF_D
+
+
+def configure(variant=DEFAULT_VARIANT):
+    """按分支设置输出目录、700 档外扩量、碰撞限幅。"""
+    global OUT, M400, M700, VF, D, CLEARANCE, VARIANT
+    VARIANT = variant
+    v = VARIANTS[variant]
+    OUT, M400, M700, VF = vf_paths(variant)
+    D = v["vf_d"]
+    CLEARANCE = v["vf_clearance"]
 
 
 def _bounds(font, name):
@@ -55,18 +70,11 @@ def _bounds(font, name):
     return bp.bounds
 
 
-def build_masters():
-    os.makedirs(OUT, exist_ok=True)
-    print("[1/2] 生成 master-700 ...", flush=True)
-    shutil.copyfile(BASE, M400)
-
-    base = TTFont(BASE)
-    m7 = TTFont(BASE)
-    eb = TTFont(EBVF)
+def _replace_latin(target, base, eb, weight):
+    """把 target 的拉丁/数字替换为 EB Garamond VF 在指定 wght 的真实字重。"""
     print("  EB Garamond axes:", [(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in eb["fvar"].axes], flush=True)
-    eb7 = instantiateVariableFont(eb, {"wght": W_MAX})
-    del eb
-    cm_b, cm_e7 = base.getBestCmap(), eb7.getBestCmap()
+    ebm = instantiateVariableFont(eb, {"wght": weight})
+    cm_b, cm_e = base.getBestCmap(), ebm.getBestCmap()
 
     # 与 build_mtz.replace_latin 同一份目标清单
     cps = []
@@ -74,23 +82,22 @@ def build_masters():
         for cp in range(a, b + 1):
             if cp in KEEP:
                 continue
-            if cp in cm_b and cp in cm_e7:
+            if cp in cm_b and cp in cm_e:
                 cps.append(cp)
 
-    # scale：把 EBG wght=700 的 cap height（H 顶）对齐到 base 里 400 的 H 顶（=1464）
+    # scale：把 EBG 该档的 cap height（H 顶）对齐到 base 里 400 的 H 顶（=1464）
     im_H_top = _bounds(base, cm_b[ord("H")])[3]
-    eb7_H_top = _bounds(eb7, cm_e7[ord("H")])[3]
-    scale7 = im_H_top / eb7_H_top
-    print("  H top: base %d, EBG700 %d -> scale7 %.5f (400 时 %.5f)"
-          % (im_H_top, eb7_H_top, scale7, scale7 * eb7_H_top / im_H_top), flush=True)
+    eb_H_top = _bounds(ebm, cm_e[ord("H")])[3]
+    scale = im_H_top / eb_H_top
+    print("  H top: base %d, EBG%d %d -> scale %.5f" % (im_H_top, weight, eb_H_top, scale), flush=True)
 
-    glyf7, hmtx7 = m7["glyf"], m7["hmtx"]
+    glyf, hmtx = target["glyf"], target["hmtx"]
     replaced, mismatch = set(), []
     for cp in cps:
-        dn, mn = cm_b[cp], cm_e7[cp]
+        dn, mn = cm_b[cp], cm_e[cp]
         g0 = base["glyf"][dn]
         try:
-            cb, ends, flg = eb7["glyf"][mn].getCoordinates(eb7["glyf"])
+            cb, ends, flg = ebm["glyf"][mn].getCoordinates(ebm["glyf"])
         except Exception as e:  # noqa
             mismatch.append((hex(cp), str(e)[:30])); continue
         if g0.numberOfContours <= 0 or len(ends) == 0:
@@ -103,23 +110,98 @@ def build_masters():
         g.name = dn
         g.numberOfContours = len(ends)
         g.endPtsOfContours = list(ends)
-        # flags 只认 on-curve 位：EBG 700 的首点带 0x40 (OVERLAP_SIMPLE)，原样搬会让 varLib 判 masters 不兼容
+        # flags 只认 on-curve 位：EBG 首点可能带 0x40 (OVERLAP_SIMPLE)，原样搬会让 varLib 判 masters 不兼容
         if any((a & 1) != (b & 1) for a, b in zip(g0.flags, flg)):
             mismatch.append((hex(cp), "flags")); continue
         g.flags = bytearray(g0.flags)
         g.coordinates = GlyphCoordinates(
-            [(int(round(x * scale7)), int(round(y * scale7))) for x, y in cb])
+            [(int(round(x * scale)), int(round(y * scale))) for x, y in cb])
         g.program = Program()
-        glyf7[dn] = g
-        g.recalcBounds(glyf7)
-        adv = int(round(eb7["hmtx"][mn][0] * scale7))
-        hmtx7[dn] = (adv, g.xMin)
+        glyf[dn] = g
+        g.recalcBounds(glyf)
+        adv = int(round(ebm["hmtx"][mn][0] * scale))
+        hmtx[dn] = (adv, g.xMin)
         replaced.add(dn)
-    print("  latin glyphs -> EBG700: %d, mismatched %d %s" % (len(replaced), len(mismatch), mismatch[:6]), flush=True)
+    print("  latin glyphs -> EBG%d: %d, mismatched %d %s"
+          % (weight, len(replaced), len(mismatch), mismatch[:6]), flush=True)
+    return replaced
 
-    # 其余字形：法线外扩 D
-    t0 = time.time()
-    n_done = 0
+
+def _offset_with_clearance(geo_raw, dist, clearance):
+    """用原始边界距离 + 指定 clearance 做一次外扩（不重复求几何）。"""
+    lim = geo_raw.limits * clearance
+    disp = geo_raw.normals * dist
+    mag = np.hypot(disp[:, 0], disp[:, 1])
+    over = mag > lim
+    if over.any():
+        scale = np.ones_like(mag)
+        scale[over] = lim[over] / mag[over]
+        disp = disp * scale[:, None]
+    return geo_raw.points + disp
+
+
+def _offset_glyph(glyf, hmtx, name, pts):
+    g = glyf[name]
+    g.coordinates = GlyphCoordinates([(int(round(x)), int(round(y))) for x, y in pts])
+    g.recalcBounds(glyf)
+    hmtx[name] = (hmtx[name][0], g.xMin)
+
+
+def build_masters():
+    """构建 master 文件。standard: 单 master-700；bold: 同一次几何遍历出两个 master。"""
+    os.makedirs(OUT, exist_ok=True)
+    base = TTFont(BASE)
+    eb = TTFont(EBVF)
+
+    if VARIANT == "standard":
+        print("[1/2] 生成 master-700（D=%.1f, clearance=%.2f, EBG %d）..." % (D, CLEARANCE, VARIANTS[VARIANT]["vf_latin_weight"]), flush=True)
+        shutil.copyfile(BASE, M400)
+        m7 = TTFont(BASE)
+        replaced = _replace_latin(m7, base, eb, VARIANTS[VARIANT]["vf_latin_weight"])
+        del eb
+
+        synth.CLEARANCE = CLEARANCE
+        glyf7, hmtx7 = m7["glyf"], m7["hmtx"]
+        t0 = time.time(); n_done = 0
+        names = m7.getGlyphOrder()
+        for i, name in enumerate(names):
+            if name in replaced or glyf7[name].numberOfContours <= 0:
+                continue
+            g0 = base["glyf"][name]
+            geo = glyph_geometry(g0)
+            if geo is None:
+                continue
+            pts = offset_points(geo, D)
+            _offset_glyph(glyf7, hmtx7, name, pts)
+            n_done += 1
+            if n_done % 5000 == 0:
+                el = time.time() - t0
+                print("  offset %6d / ~%d  (%.0fs, %.1f glyph/s, eta %.0fs)"
+                      % (n_done, len(names), el, n_done / el, el / n_done * (len(names) - i)), flush=True)
+        m7["head"].modified = int(time.time()) + 2082844800
+        m7.save(M700, reorderTables=True)
+        print("  master-700 -> %s  %.1f MB  (%.0fs)" % (M700, os.path.getsize(M700) / 1048576, time.time() - t0), flush=True)
+        del base, m7
+        return
+
+    # ── 粗版：master-400 = 标准版 700（D=42.6, 0.45, EBG700）；master-700 = D=70, 0.65, EBG800 ──
+    print("[1/2] 生成粗版 master-400 / master-700（400=D42.6/0.45/EBG700，700=D%.1f/%.2f/EBG%d）..."
+          % (D, CLEARANCE, VARIANTS[VARIANT]["vf_latin_weight"]), flush=True)
+    m4 = TTFont(BASE)
+    m7 = TTFont(BASE)
+    replaced4 = _replace_latin(m4, base, eb, VARIANTS["standard"]["vf_latin_weight"])
+    replaced7 = _replace_latin(m7, base, eb, VARIANTS[VARIANT]["vf_latin_weight"])
+    del eb
+    replaced = replaced4 | replaced7
+
+    d4 = VARIANTS["standard"]["vf_d"]
+    c4 = VARIANTS["standard"]["vf_clearance"]
+    glyf4, hmtx4 = m4["glyf"], m4["hmtx"]
+    glyf7, hmtx7 = m7["glyf"], m7["hmtx"]
+
+    # 原始边界距离（clearance=1.0）求一次，按两个分支各自的 clearance 分别缩放
+    synth.CLEARANCE = 1.0
+    t0 = time.time(); n_done = 0
     names = m7.getGlyphOrder()
     for i, name in enumerate(names):
         if name in replaced:
@@ -131,21 +213,22 @@ def build_masters():
         geo = glyph_geometry(g0)
         if geo is None:
             continue
-        pts = offset_points(geo, D)
-        g7.coordinates = GlyphCoordinates([(int(round(x)), int(round(y))) for x, y in pts])
-        g7.recalcBounds(glyf7)
-        adv = hmtx7[name][0]
-        hmtx7[name] = (adv, g7.xMin)
+        _offset_glyph(glyf4, hmtx4, name, _offset_with_clearance(geo, d4, c4))
+        _offset_glyph(glyf7, hmtx7, name, _offset_with_clearance(geo, D, CLEARANCE))
         n_done += 1
         if n_done % 5000 == 0:
             el = time.time() - t0
             print("  offset %6d / ~%d  (%.0fs, %.1f glyph/s, eta %.0fs)"
                   % (n_done, len(names), el, n_done / el, el / n_done * (len(names) - i)), flush=True)
 
-    m7["head"].modified = int(time.time()) + 2082844800
+    stamp = int(time.time()) + 2082844800
+    m4["head"].modified = stamp
+    m4.save(M400, reorderTables=True)
+    m7["head"].modified = stamp
     m7.save(M700, reorderTables=True)
+    print("  master-400 -> %s  %.1f MB" % (M400, os.path.getsize(M400) / 1048576), flush=True)
     print("  master-700 -> %s  %.1f MB  (%.0fs)" % (M700, os.path.getsize(M700) / 1048576, time.time() - t0), flush=True)
-    del base, m7, eb7
+    del base, m4, m7
 
 
 def build_vf():
@@ -208,15 +291,27 @@ def build_vf():
         ]),
     ])
 
+    if VARIANT == "bold":
+        # 粗版默认 400 档 = 标准版 700（EBG700 的变音符号略越过 2045）；
+        # Android includeFontPadding 读 head bbox，必须保持标准版（= merge 基字体）的 2045 / -650 以免文字下沉。
+        ref = TTFont(BASE, lazy=True)["head"]
+        vf["head"].xMin, vf["head"].xMax = ref.xMin, ref.xMax
+        vf["head"].yMin, vf["head"].yMax = ref.yMin, ref.yMax
+        vf.recalcBBoxes = False
     vf["head"].modified = int(time.time()) + 2082844800
     vf.save(VF, reorderTables=True)
-    print("  VF -> %s  %.1f MB" % (VF, os.path.getsize(VF) / 1048576), flush=True)
+    print("  VF -> %s  %.1f MB  head bbox x %d..%d y %d..%d"
+          % (VF, os.path.getsize(VF) / 1048576, vf["head"].xMin, vf["head"].xMax, vf["head"].yMin, vf["head"].yMax), flush=True)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--masters", action="store_true", help="只生成 master-700 就退出")
+    ap.add_argument("--variant", choices=sorted(VARIANTS), default=DEFAULT_VARIANT,
+                    help="standard=标准版(D=42.6) / bold=粗版(D=70, 限幅0.65, EBG800)")
+    ap.add_argument("--masters", action="store_true", help="只生成 master 文件就退出")
     a = ap.parse_args()
+    configure(a.variant)
+    print("variant=%s  D=%s  clearance=%s  out=%s" % (a.variant, D, CLEARANCE, VF), flush=True)
     if a.masters or not os.path.exists(M400) or not os.path.exists(M700):
         build_masters()
     if not a.masters:
