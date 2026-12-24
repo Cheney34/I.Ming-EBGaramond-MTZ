@@ -11,9 +11,9 @@
 
 | 组件 | 版本 | 产物 |
 |---|---|---|
-| 项目 / Release | **2.1** | — |
-| MTZ 主题（免 Root） | 2.1 | `I.Ming-Garamond_v2.1.mtz`（24.9 MiB，26,134,155 B） |
-| 字体文件（包内） | I.Ming 8.10 + EB Garamond, **wght 400–700** | `fonts/Roboto-Regular.ttf`（43,589,424 B） |
+| 项目 / Release | **2.2** | — |
+| MTZ 主题（免 Root） | 2.2 | `I.Ming-Garamond_v2.2.mtz`（27.6 MiB，28,980,525 B） |
+| 字体文件（包内） | I.Ming 8.10 + EB Garamond, **wght 400–700** | `fonts/Roboto-Regular.ttf`（43,592,716 B） |
 
 改动记录见 [CHANGELOG.md](CHANGELOG.md)。下载见
 [Releases](https://github.com/Cheney34/I.Ming-EBGaramond-MTZ/releases)。
@@ -24,6 +24,7 @@
 |---|---|
 | 字形数 / 码位 | 60,597 glyph / 60,017 cmap |
 | 字重 | **可变字体 `wght` 400–700**（默认 400）；`fvar` 7 个命名实例 400/450/…/700；`gvar` + `HVAR` + `STAT`；60,588 / 60,589 个字形有变体数据 |
+| 中文粗体范围 | **v2.2**：700 master 外扩量 `VF_D` = **42.6**（v2.1 为 21.3，翻倍）；`一` 的笔画厚度 207 → 311 单位（+50.2%），密字在 650–700 由碰撞限幅自动收住 |
 | 垂直度量 | hhea 2045 / -671 / 0；OS/2 typo 2045 / -671 / 0；win 2045 / 671（总行高 1.326 em，与 MiSans 同值） |
 | 垂直 bbox | `head.yMax` 2045 / `yMin` −650 —— 8 个超界字形已缩回（见原理 6），全部落在 hhea 度量内 |
 | 西文缩放 | cap height 对齐：I.Ming 的 H 顶 1464 ÷ EB Garamond 的 H 顶 653 = **2.24196**（700 实例另按 1464/654 缩放） |
@@ -39,8 +40,9 @@
 | 你的情况 | 装什么 | 说明 |
 |---|---|---|
 | 没 Root，只想换字体 | **MTZ** | 主题商店 / 主题壁纸 → 本地导入即可；装完重启一次，再到 设置 → 显示 → 字体 → 字体粗细 拖滑块 |
-| 用的是 v1.0 静态版 | 换 v2.1 | v1.0 没有 `fvar`/`gvar`，小米的「字体粗细」滑块锁死；v2.0 补上了 `wght 400–700` |
-| 装过 v2.0，觉得文字偏下 | 换 v2.1 | v2.0 的 `head` bbox 被 3 个超界字形撑到 2624（1.28 em），Android 按 bbox 加顶部留白 → 文字下沉；v2.1 把 8 个字形缩回框内 |
+| 用的是 v1.0 静态版 | 换 v2.2 | v1.0 没有 `fvar`/`gvar`，小米的「字体粗细」滑块锁死；v2.0 起补上了 `wght 400–700` |
+| 装过 v2.0，觉得文字偏下 | 换 v2.2 | v2.0 的 `head` bbox 被 3 个超界字形撑到 2624（1.28 em），Android 按 bbox 加顶部留白 → 文字下沉；v2.1 起把 8 个字形缩回框内 |
+| 装过 v2.1，觉得最粗还不够粗 | 换 v2.2 | v2.1 的 700 外扩 21.3（Noto Serif SC Regular→Bold 量级），只像半粗；v2.2 把 `VF_D` 翻倍到 42.6，最粗一档明显重一个量级 |
 | 想同时换 emoji | 不含 | 本包**只换字体，不动 emoji**；emoji 见作者另一个项目 [chiron-apple-emoji](https://github.com/Cheney34/chiron-apple-emoji) |
 | 想要全角标点居中的版本 | 换 `I.MingCP-8.10.ttf` | 覆盖 `src/I.Ming-8.10.ttf`（并把 `scripts/common.py` 的 `IM_SHA256` 改掉）后重跑；见[构建与发版](docs/构建与发版.md) |
 
@@ -67,7 +69,7 @@ pip install -r requirements.txt
 python scripts/01_fetch_sources.py    # 下载 I.Ming-8.10.ttf + EBGaramond[wght].ttf + 授权文本（约 26 MB）
 python scripts/build_mtz.py           # ① 静态合并 → work/merge/Roboto-Regular.ttf（~30 s）
 python scripts/02_build_vf.py         # ② wght 400–700 可变字体 → work/vf/Roboto-Regular-VF.ttf（2 核约 10–12 min）
-python scripts/03_pack_mtz.py         # ③ 预览 + description.xml + dist/I.Ming-Garamond_v2.1.mtz
+python scripts/03_pack_mtz.py         # ③ 预览 + description.xml + dist/I.Ming-Garamond_v2.2.mtz
 ```
 
 - `build_mtz.py`：`--no-kern`（不移植字距对）、`--static-mtz`（旧路线：再打一份静态 `-static.mtz`）、`--stage`。
@@ -126,13 +128,22 @@ I.Ming 里有 3 个字形远在 ascent 之外：`uni2E3A.vert`（竖向二全长
 v2.1 在 `build_mtz.py` 的 `fit_vertical_bbox()` 把这 8 个字形等比缩回框内（保基线 / 绕中心，其余 60,581 个字形一个点不动），
 `head.yMin/yMax` = −650 / 2045 ≤ hhea 度量。
 
+### 7. v2.2：把最粗一档加粗（`VF_D` 21.3 → 42.6）
+
+v2.0 / v2.1 的 700 端按 Noto Serif SC Regular→Bold 的位移量校准（10.4@1000 × 2.048 = 21.3）——
+按滑杆拖到最右也只是“半粗”，跟别家字体的细/常规档比都显细。
+v2.2 把 `common.py` 的 `VF_D` 翻倍到 **42.6**：CJK 700 master 沿法线外扩 42.6 单位（@2048），
+`一` 的笔画厚度 207 → 311 单位（+50.2%）；西文 / 数字仍用 EB Garamond 自己的 wght 700 真粗体（不受影响）。
+`synth.py` 的碰撞限幅（每点最多走相邻轮廓间距的 45%）保证密字/细笔画在 650–700 自己收住：`國`/`書`/`體` 在 42.6 时框格仍通、不糊成一团；
+再加到 55 以上部分密字开始并笔（试过 70 会成黑块），所以 42.6 是这版取的上限。
+
 ---
 
 ## 已知限制
 
 | 限制 | 说明 |
 |---|---|
-| 中文粗体是合成的 | 一点明体官方只有 Regular 一个字重；400→700 是逐点法线外扩插值，不是手绘 Bold。笔画密集的字在 650–700 会偏黑，预览第 5 页可看 |
+| 中文粗体是合成的 | 一点明体官方只有 Regular 一个字重；400→700 是逐点法线外扩插值，不是手绘 Bold。v2.2 的 700 外扩到 42.6，密字在 650–700 会偏黑（限幅内已尽量收住），预览第 5 页可看 |
 | 没有 <400 的细字重 | `wght` 下限 400：滑块左端即 Regular，想更细请换轻字重源字体（如思源宋体 Light） |
 | 未移植 fi/fl 连字 | I.Ming 没有拉丁连字 lookup，EB Garamond 的 liga（fi / fl / ff）本包没有 |
 | 未做真机长测 | 校验在 fontTools / Pillow / HarfBuzz 层完成（fvar/gvar/HVAR/STAT、实例化对拍、变体 shaping、cmap、度量、bbox、zip 结构）；v2.1 的 bbox 修复来自真机反馈但还没收到装后回执 |

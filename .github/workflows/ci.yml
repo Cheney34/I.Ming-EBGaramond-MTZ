@@ -35,11 +35,11 @@ jobs:
           python scripts/build_mtz.py
           python scripts/02_build_vf.py
           python scripts/03_pack_mtz.py
-          test -s dist/I.Ming-Garamond_v2.1.mtz
+          test -s dist/I.Ming-Garamond_v2.2.mtz
           python - <<'EOF'
           import zipfile
           from fontTools.ttLib import TTFont
-          z = zipfile.ZipFile('dist/I.Ming-Garamond_v2.1.mtz')
+          z = zipfile.ZipFile('dist/I.Ming-Garamond_v2.2.mtz')
           assert z.testzip() is None
           names = z.namelist()
           assert 'fonts/Roboto-Regular.ttf' in names and 'description.xml' in names

@@ -11,7 +11,7 @@ DIST_DIR = os.path.join(ROOT, "dist")
 IM_PATH = os.path.join(SRC_DIR, "I.Ming-8.10.ttf")
 EB_PATH = os.path.join(SRC_DIR, "EBGaramond-VF.ttf")
 
-VERSION = "2.1"
+VERSION = "2.2"
 TITLE = "一点明体 × EB Garamond"
 AUTHOR = "I.Ming × EB Garamond"
 OUT_NAME = "I.Ming-Garamond_v%s.mtz" % VERSION
@@ -48,8 +48,11 @@ LINE_TOTAL_EM = 1.326
 WEIGHTS = [400, 450, 500, 550, 600, 650, 700]
 VF_MIN, VF_DEF, VF_MAX = 400, 400, 700
 # 700 master 的 CJK 外扩量（font units @2048）：
-# Noto Serif SC Regular→Bold 的 (A700-A400)/P400 = 10.4@1000 × 2.048
-VF_D = 21.3
+# v1.0–v2.1 = 21.3（Noto Serif SC Regular→Bold 的 (A700-A400)/P400 = 10.4@1000 × 2.048）；
+# v2.2 起翻倍到 42.6 —— 上一版 700 看起来只像半粗，最粗还不及常用字体的细/常规黑度；
+# 42.6 在 synth.py 的碰撞限幅（每点最多走相邻轮廓间距的 45%）内，粗体可见地“重”一档，
+# 细笔画/密字会被限幅卡住，不会并死。想再粗/再收可改这个值（38 保守 / 48 特粗）。
+VF_D = 42.6
 
 MERGE_PATH = os.path.join(WORK_DIR, "merge", "Roboto-Regular.ttf")
 VF_PATH = os.path.join(WORK_DIR, "vf", "Roboto-Regular-VF.ttf")
