@@ -23,7 +23,6 @@ designspace wght 400..700（默认 400）→ varLib.build → fvar / gvar / HVAR
 """
 import argparse
 import os
-import shutil
 import sys
 import time
 
@@ -147,6 +146,31 @@ def _offset_glyph(glyf, hmtx, name, pts):
     hmtx[name] = (hmtx[name][0], g.xMin)
 
 
+COLON_CP = 0x3A        # ASCII 英文冒号
+CJK_COLON_CP = 0xFF1A  # 中文全角冒号（参考中心）
+
+
+def _center_ascii_colon(font):
+    """把英文冒号垂直上移到与中文全角冒号相同的视觉中心。
+
+    西文冒号默认贴着基线/x-height，和汉字混排时明显偏下；这里按每个 master 的
+    全角冒号墨迹中心做对齐（不改变字宽、横向位置和字距对）。
+    """
+    cmap = font.getBestCmap()
+    cn, rn = cmap.get(COLON_CP), cmap.get(CJK_COLON_CP)
+    if not cn or not rn:
+        return
+    glyf = font["glyf"]
+    g, ref = glyf[cn], glyf[rn]
+    if g.numberOfContours <= 0 or ref.numberOfContours <= 0:
+        return
+    dy = int(round((ref.yMin + ref.yMax - g.yMin - g.yMax) / 2))
+    g.coordinates = GlyphCoordinates([(x, y + dy) for x, y in g.coordinates])
+    g.recalcBounds(glyf)
+    print("  colon center: %s dy=%+d -> y-center %.1f (fullwidth colon %.1f)"
+          % (cn, dy, (g.yMin + g.yMax) / 2, (ref.yMin + ref.yMax) / 2), flush=True)
+
+
 def build_masters():
     """构建 master 文件。standard: 单 master-700；bold: 同一次几何遍历出两个 master。"""
     os.makedirs(OUT, exist_ok=True)
@@ -155,7 +179,7 @@ def build_masters():
 
     if VARIANT == "standard":
         print("[1/2] 生成 master-700（D=%.1f, clearance=%.2f, EBG %d）..." % (D, CLEARANCE, VARIANTS[VARIANT]["vf_latin_weight"]), flush=True)
-        shutil.copyfile(BASE, M400)
+        m4 = TTFont(BASE)
         m7 = TTFont(BASE)
         replaced = _replace_latin(m7, base, eb, VARIANTS[VARIANT]["vf_latin_weight"])
         del eb
@@ -178,10 +202,16 @@ def build_masters():
                 el = time.time() - t0
                 print("  offset %6d / ~%d  (%.0fs, %.1f glyph/s, eta %.0fs)"
                       % (n_done, len(names), el, n_done / el, el / n_done * (len(names) - i)), flush=True)
-        m7["head"].modified = int(time.time()) + 2082844800
+        _center_ascii_colon(m4)
+        _center_ascii_colon(m7)
+        stamp = int(time.time()) + 2082844800
+        m4["head"].modified = stamp
+        m4.save(M400, reorderTables=True)
+        m7["head"].modified = stamp
         m7.save(M700, reorderTables=True)
+        print("  master-400 -> %s  %.1f MB" % (M400, os.path.getsize(M400) / 1048576), flush=True)
         print("  master-700 -> %s  %.1f MB  (%.0fs)" % (M700, os.path.getsize(M700) / 1048576, time.time() - t0), flush=True)
-        del base, m7
+        del base, m4, m7
         return
 
     # ── 粗版：master-400 = 标准版 700（D=42.6, 0.45, EBG700）；master-700 = D=70, 0.65, EBG800 ──
@@ -221,6 +251,8 @@ def build_masters():
             print("  offset %6d / ~%d  (%.0fs, %.1f glyph/s, eta %.0fs)"
                   % (n_done, len(names), el, n_done / el, el / n_done * (len(names) - i)), flush=True)
 
+    _center_ascii_colon(m4)
+    _center_ascii_colon(m7)
     stamp = int(time.time()) + 2082844800
     m4["head"].modified = stamp
     m4.save(M400, reorderTables=True)
